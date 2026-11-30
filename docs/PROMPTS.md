@@ -180,3 +180,76 @@ Screenshot: [attach]
 Find the cause first and tell me before changing code. Then fix it, add a test that would have
 caught it if possible, and run `npm test`.
 ```
+
+---
+
+# Working with two tools: Claude Code + Antigravity
+
+**Split the work so they never edit the same thing at the same time.**
+
+| Tool | Use it for |
+|---|---|
+| **Claude Code** (terminal) | logic, database (Supabase), migrations, logging, CSV export, tests, matching quality |
+| **Antigravity** (IDE with a built-in browser) | opening `localhost`, clicking through the screens, finding UI problems, small layout/wording fixes |
+
+**Every session, both tools:** start with `git pull`, end with `npm test` → commit → push.
+Only one tool works at a time. If both must work, give each its own branch.
+
+## A. Antigravity: open the app and check it (no code changes)
+
+```
+Read CLAUDE.md first. It has hard rules for this project (no images stored, no medical wording,
+the app never says what the person feels, staff never edit records).
+
+1. Run `git pull`, `npm install`, then `npm run dev:demo`.
+2. Open http://localhost:5173/?debug=1 in your browser.
+3. Walk through the PARENT flow: log in as 「保護者（はるさん）」, take a photo, fill the 3 fields, save.
+   Do it 3 times. Then open 「これまでの記録」 and edit one record.
+4. Log out. Walk through the STAFF flow: log in as 「職員 佐藤」, tap 「様子が変わった」,
+   choose 「これが近い」, then try 「どれも当てはまらない」 and 「写真なしで探す」.
+5. Report a short list: anything broken, confusing, slow, hard to tap on a phone-sized screen,
+   or text that breaks the wording rules. Include screenshots and the step where it happened.
+
+Do NOT change any code in this session. Just report.
+```
+
+## B. Antigravity: fix UI problems from the report
+
+```
+Read CLAUDE.md first and keep its hard rules.
+
+Fix these UI problems (from the last check):
+[paste the items you want fixed]
+
+Rules:
+- Only touch screens, styles and src/i18n/ja.ts. Do not change src/lib/, supabase/ or tests/.
+- All UI text stays in src/i18n/ja.ts, in Japanese, simple words.
+- Keep the flow: parent = photo first, then record. Staff = camera → 「様子が変わった」 → choose.
+- After fixing, open http://localhost:5173 again, repeat the flow, and show me a screenshot of each fixed screen.
+- Run `npm test`. Then commit with a short message and push.
+```
+
+## C. Claude Code: start of every session
+
+```
+Read CLAUDE.md first and follow its hard rules.
+Run `git pull` and `npm test`. Tell me in 3 lines: what changed since last time (git log -5),
+whether tests pass, and anything that looks broken. Then wait for my next instruction.
+```
+
+## D. Claude Code: matching results from my camera test
+
+```
+Read CLAUDE.md first.
+
+I tested photo matching with ?debug=1. Results:
+[for each try: the face I made → which record came first → the similarity numbers]
+
+If the right record was not clearly first, improve src/lib/faceVector.ts (see prompt 1b ideas:
+neutral baseline, weights, only blendshapes that vary). Bump FEATURES_MODEL if the vector changes.
+Add unit tests that reproduce my case. Run `npm test`, commit, push.
+Explain the change to me in 3–5 plain sentences.
+```
+
+Then continue with **prompt 2** (Supabase) and **prompt 3** (milestone 2) in Claude Code,
+and use **A** in Antigravity after each one to check the screens.
