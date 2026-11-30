@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { preloadFaceModel } from '../lib/faceExtractor';
 import type { Repo } from '../lib/repo';
 import type { Profile } from '../lib/types';
 
@@ -31,6 +32,10 @@ export function SessionProvider({ repo, children }: { repo: Repo; children: Reac
     return repo.onAuthChange(() => { refresh(); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [repo]);
+
+  // Start loading the face model at login (both modes), before the camera is needed.
+  const userId = profile?.id;
+  useEffect(() => { if (userId) preloadFaceModel(); }, [userId]);
 
   return <Ctx.Provider value={{ repo, profile, signedIn, loading, refresh }}>{children}</Ctx.Provider>;
 }

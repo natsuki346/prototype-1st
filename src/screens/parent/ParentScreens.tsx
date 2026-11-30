@@ -4,7 +4,7 @@ import { useLoad, useSession } from '../../app/context';
 import { CameraView, useCamera } from '../../components/Camera';
 import { Header, Page, Status, formatDate } from '../../components/ui';
 import { ja } from '../../i18n/ja';
-import { extractFeatures, preloadFaceModel } from '../../lib/faceExtractor';
+import { extractFeatures, preloadFaceModel, useFaceModelState } from '../../lib/faceExtractor';
 import type { RecordInput } from '../../lib/types';
 
 /** /parent → straight to the (first) person. */
@@ -34,6 +34,9 @@ export function ParentRecordScreen() {
   const people = useLoad(() => repo.listMyPeople(), [repo]);
   const [count, setCount] = useState<number | null>(null);
   const cam = useCamera();
+  const model = useFaceModelState();
+  const preparing = model === 'idle' || model === 'loading';
+  const failed = model === 'error';
   const [shot, setShot] = useState<Shot>({ state: 'none' });
   const [form, setForm] = useState<RecordInput>(EMPTY);
   const [busy, setBusy] = useState(false);
@@ -105,10 +108,12 @@ export function ParentRecordScreen() {
             {shot.state === 'reading' ? (
               <p className="muted center">{ja.camera.reading}</p>
             ) : (
-              <button className="huge" onClick={capture} disabled={cam.state !== 'on'}>{ja.parent.capture}</button>
+              <button className="huge" onClick={capture} disabled={cam.state !== 'on' || preparing}>
+                {preparing ? ja.camera.preparing : failed ? ja.staff.again : ja.parent.capture}
+              </button>
             )}
             {shot.state === 'noface' && <p className="error">{ja.camera.noFace}</p>}
-            {shot.state === 'error' && <p className="error">{ja.camera.parentModelError}</p>}
+            {(shot.state === 'error' || (failed && shot.state === 'none')) && <p className="error">{ja.camera.parentModelError}</p>}
             <button className="link center-link small" onClick={() => setSkipped(true)}>{ja.parent.skipPhoto}</button>
           </>
         )}

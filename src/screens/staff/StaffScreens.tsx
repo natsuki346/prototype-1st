@@ -4,7 +4,7 @@ import { useLoad, useSession } from '../../app/context';
 import { CameraView, useCamera } from '../../components/Camera';
 import { Header, Page, RecordCard, Status } from '../../components/ui';
 import { ja } from '../../i18n/ja';
-import { extractFeatures, getLastDebug, preloadFaceModel, type ExtractDebug } from '../../lib/faceExtractor';
+import { extractFeatures, getLastDebug, preloadFaceModel, useFaceModelState, type ExtractDebug } from '../../lib/faceExtractor';
 import { rankByFace } from '../../lib/faceVector';
 import type { Repo } from '../../lib/repo';
 import { rankRecords } from '../../lib/textMatch';
@@ -60,6 +60,9 @@ export function StaffCameraScreen() {
   const people = useLoad(() => repo.listPeople(), [repo]);
   const records = useLoad(() => repo.listRecords(personId), [repo, personId]);
   const cam = useCamera();
+  const model = useFaceModelState();
+  const preparing = model === 'idle' || model === 'loading';
+  const failed = model === 'error';
   const [view, setView] = useState<View>({ v: 'camera' });
   const logRef = useRef<Promise<string | null> | null>(null);
   const [searchParams] = useSearchParams();
@@ -130,11 +133,11 @@ export function StaffCameraScreen() {
 
         {view.v === 'reading' && <p className="muted center">{ja.camera.reading}</p>}
         {view.v === 'noface' && <p className="error">{ja.camera.noFace}</p>}
-        {view.v === 'error' && <p className="error">{ja.camera.modelError}</p>}
+        {(view.v === 'error' || (failed && view.v === 'camera')) && <p className="error">{ja.camera.modelError}</p>}
         {/* The capture button stays available after "no face" and after an error, so staff can retry. */}
         {(view.v === 'camera' || view.v === 'noface' || view.v === 'error') && (
-          <button className="huge" onClick={capture} disabled={cam.state !== 'on'}>
-            {view.v === 'camera' ? ja.staff.somethingChanged : ja.staff.again}
+          <button className="huge" onClick={capture} disabled={cam.state !== 'on' || preparing}>
+            {preparing ? ja.camera.preparing : view.v === 'camera' && !failed ? ja.staff.somethingChanged : ja.staff.again}
           </button>
         )}
 
