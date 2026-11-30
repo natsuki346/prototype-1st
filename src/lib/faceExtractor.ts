@@ -54,9 +54,10 @@ async function load(): Promise<FaceLandmarker> {
 }
 
 /**
- * The first detect() is by far the slowest step (about 3 s on a Mac), so run it once before
- * the user taps. The input is a blank image made here: no camera frame is used.
- * detect() blocks the page while it runs, so let 「準備中…」 appear first.
+ * The first detect() is slow (measured: about 0.15 s on a Mac's GPU, 3 s with software rendering),
+ * so run it once before the user taps. The input is a blank image made here: no camera frame is used.
+ * detect() blocks the page while it runs, so let 「準備中…」 appear first. requestIdleCallback was
+ * measured and doesn't help: detect() is one call that can't be split or interrupted.
  */
 async function warmUp(lm: FaceLandmarker): Promise<void> {
   await new Promise(r => setTimeout(r, 50));

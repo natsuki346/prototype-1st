@@ -35,7 +35,7 @@ export interface RecordInput {
 
 export type InputMode = 'photo' | 'list' | 'text';
 
-export type LookupOutcome = 'chosen' | 'none_fit' | 'no_face' | 'no_records' | 'error';
+export type LookupOutcome = 'chosen' | 'none_fit' | 'no_face' | 'no_records' | 'error' | 'retake';
 
 /** How a staff attempt ended (pilot data). Written onto the row created by startLookup. */
 export interface LookupResult {

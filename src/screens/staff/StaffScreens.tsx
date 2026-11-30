@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useLoad, useSession } from '../../app/context';
 import { CameraView, useCamera } from '../../components/Camera';
 import { Header, Page, RecordCard, Status } from '../../components/ui';
@@ -7,6 +7,7 @@ import { ja } from '../../i18n/ja';
 import { extractFeatures, getLastDebug, preloadFaceModel, useFaceModelState, type ExtractDebug } from '../../lib/faceExtractor';
 import { rankByFace } from '../../lib/faceVector';
 import type { Repo } from '../../lib/repo';
+import { listedIds } from '../../lib/shownRecords';
 import { rankRecords } from '../../lib/textMatch';
 import type { CareRecord, InputMode, LookupResult } from '../../lib/types';
 
@@ -72,6 +73,8 @@ export function StaffCameraScreen() {
 
   useEffect(() => { preloadFaceModel(); }, []);
   useEffect(() => { setView({ v: 'camera' }); }, [personId]);
+  // Results replace the camera: start at the top, so the heading isn't behind the sticky bar.
+  useLayoutEffect(() => { if (view.v === 'results') window.scrollTo(0, 0); }, [view.v]);
 
   const withPhoto = (records.data ?? []).filter(r => r.faceFeatures).length;
 
@@ -118,25 +121,36 @@ export function StaffCameraScreen() {
     setTimeout(() => { setView({ v: 'camera' }); cam.resume(); }, 1500);
   }
 
-  /** Back to the camera. An attempt left without an answer keeps outcome = null. */
-  function again() { setView({ v: 'camera' }); cam.resume(); }
+  /** Back to the camera. With no records shown, the attempt is already logged as no_records. */
+  function again(shown: CareRecord[]) {
+    if (shown.length > 0) {
+      finishLog(repo, logRef.current, {
+        shownRecordIds: shown.map(r => r.id), chosenRecordId: null, outcome: 'retake',
+      });
+    }
+    setView({ v: 'camera' });
+    cam.resume();
+  }
 
   const showCamera = view.v === 'camera' || view.v === 'reading' || view.v === 'noface' || view.v === 'error';
+  const loadFailed = failed && view.v === 'camera';
+  // With a message on screen, make room so the retry button needs no scrolling on small phones.
+  const compact = view.v === 'noface' || view.v === 'error' || loadFailed;
 
   return (
     <>
       <Header mode="staff" people={people.data ?? undefined} personId={personId} onPerson={id => nav(`/staff/${id}`)} />
       <Page>
-        <div className={showCamera ? '' : 'hidden'}>
+        <div className={showCamera ? (compact ? 'camera-retry' : '') : 'hidden'}>
           <CameraView cam={cam} />
         </div>
 
         {view.v === 'reading' && <p className="muted center">{ja.camera.reading}</p>}
-        {view.v === 'noface' && <p className="error">{ja.camera.noFace}</p>}
-        {(view.v === 'error' || (failed && view.v === 'camera')) && <p className="error">{ja.camera.modelError}</p>}
+        {view.v === 'noface' && <p className="error retry-msg">{ja.camera.noFace}</p>}
+        {(view.v === 'error' || loadFailed) && <p className="error retry-msg">{ja.camera.modelError}</p>}
         {/* The capture button stays available after "no face" and after an error, so staff can retry. */}
         {(view.v === 'camera' || view.v === 'noface' || view.v === 'error') && (
-          <button className="huge" onClick={capture} disabled={cam.state !== 'on' || preparing}>
+          <button className={compact ? 'huge compact' : 'huge'} onClick={capture} disabled={cam.state !== 'on' || preparing}>
             {preparing ? ja.camera.preparing : view.v === 'camera' && !failed ? ja.staff.somethingChanged : ja.staff.again}
           </button>
         )}
@@ -149,7 +163,7 @@ export function StaffCameraScreen() {
               {view.shown.length > 0 && (
                 <button className="secondary" onClick={() => choose(view.shown, null)}>{ja.staff.noneFit}</button>
               )}
-              <button className="secondary" onClick={again}>{ja.staff.again}</button>
+              <button className="secondary" onClick={() => again(view.shown)}>{ja.staff.again}</button>
             </div>
             {view.shown.length === 0 && <p className="muted">{ja.staff.noPhotoRecords}</p>}
             {view.shown.map(r => (
@@ -220,7 +234,7 @@ export function StaffSignList() {
 
   function noneFit() {
     finishLog(repo, logId, {
-      inputMode: mode, shownRecordIds: listed.slice(0, 10).map(r => r.id), chosenRecordId: null, outcome: 'none_fit',
+      inputMode: mode, shownRecordIds: listedIds(listed), chosenRecordId: null, outcome: 'none_fit',
     });
     nav(`/staff/${personId}`);
   }
@@ -233,6 +247,9 @@ export function StaffSignList() {
       <Page>
         <input className="search" type="search" placeholder={ja.staff.searchPlaceholder} value={q}
           onChange={e => setQuery(e.target.value)} aria-label={ja.staff.searchPlaceholder} />
+        {(records.data?.length ?? 0) > 0 && (
+          <button className="secondary" onClick={noneFit}>{ja.staff.noneFit}</button>
+        )}
         <Status loading={records.loading} error={records.error} />
         {records.data?.length === 0 && <p className="muted">{ja.staff.noRecords}</p>}
         {hasQuery && ranked.length === 0 && (records.data?.length ?? 0) > 0 && <p className="muted">{ja.staff.noMatch}</p>}
@@ -240,22 +257,24 @@ export function StaffSignList() {
           {listed.map((record, i) => (
             <li key={record.id}>
               <Link className={`row ${hasQuery && i < 3 && rankedIds.has(record.id) ? 'top' : ''} ${rankedIds.has(record.id) ? '' : 'dim'}`}
-                to={`/staff/${personId}/record/${record.id}?${detailQuery}`}>
+                to={`/staff/${personId}/record/${record.id}?${detailQuery}`}
+                state={{ shownRecordIds: listedIds(listed, record.id) } satisfies DetailState}>
                 <strong>{record.signText}</strong>
                 {rankedIds.has(record.id) && <span className="muted clamp">{record.meaning}</span>}
               </Link>
             </li>
           ))}
         </ul>
-        {(records.data?.length ?? 0) > 0 && (
-          <button className="secondary" onClick={noneFit}>{ja.staff.noneFit}</button>
-        )}
       </Page>
     </>
   );
 }
 
+/** Passed from the list to the record page, so choosing logs what the list showed. */
+interface DetailState { shownRecordIds: string[] }
+
 export function StaffRecordDetail() {
+  const listState = useLocation().state as DetailState | null;
   const { personId = '', recordId = '' } = useParams();
   const [params] = useSearchParams();
   const { repo } = useSession();
@@ -266,7 +285,7 @@ export function StaffRecordDetail() {
   function choose() {
     finishLog(repo, params.get('log'), {
       inputMode: params.get('m') === 'text' ? 'text' : 'list',
-      shownRecordIds: [recordId], chosenRecordId: recordId, outcome: 'chosen',
+      shownRecordIds: listState?.shownRecordIds ?? [recordId], chosenRecordId: recordId, outcome: 'chosen',
     });
     setDone(true);
     setTimeout(() => nav(`/staff/${personId}`), 1500);

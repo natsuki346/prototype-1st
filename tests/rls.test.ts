@@ -150,6 +150,11 @@ d('row-level security', () => {
     expect(row.outcome).toBeNull();
     const [done] = await as(U.staff1, `update usage_log set outcome = 'no_face' where id = $1 returning outcome`, [row.id]);
     expect(done.outcome).toBe('no_face');
+    const [rec] = await as(U.staff1, 'select id from records');
+    const [retake] = await as(U.staff1,
+      `update usage_log set outcome = 'retake', shown_record_ids = $2 where id = $1 returning outcome, shown_record_ids`,
+      [row.id, [rec.id]]);
+    expect(retake).toEqual({ outcome: 'retake', shown_record_ids: [rec.id] });
     await expect(as(U.staff1, `update usage_log set outcome = 'great' where id = $1`, [row.id])).rejects.toThrow(/check/);
     expect(await as(U.admin1, `update usage_log set outcome = 'chosen' where id = $1 returning id`, [row.id])).toHaveLength(0);
     expect(await as(U.parentA, 'select * from usage_log')).toHaveLength(0);

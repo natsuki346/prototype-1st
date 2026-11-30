@@ -1,10 +1,19 @@
 #!/usr/bin/env bash
 # Starts a throwaway local Postgres, runs the given command with PG_TEST_URL set, then stops it.
 # Usage: scripts/with-test-db.sh npx vitest run tests/rls.test.ts
+# If Postgres isn't installed, the tests are skipped (exit 0). See README "Tests".
 set -euo pipefail
 
-PG_BIN="$(ls -d /usr/lib/postgresql/*/bin 2>/dev/null | tail -1 || true)"
-if [[ -z "$PG_BIN" ]]; then PG_BIN="$(dirname "$(command -v initdb)")"; fi
+# The last match wins: Homebrew (which keeps versioned Postgres off PATH), then PATH, then Debian/Ubuntu.
+PG_BIN=""
+for initdb in /usr/local/opt/postgresql@*/bin/initdb /opt/homebrew/opt/postgresql@*/bin/initdb \
+  "$(command -v initdb || true)" /usr/lib/postgresql/*/bin/initdb; do
+  if [[ -x "$initdb" ]]; then PG_BIN="$(dirname "$initdb")"; fi
+done
+if [[ -z "$PG_BIN" ]]; then
+  echo "SKIPPED: access-rule (RLS) tests did not run, because Postgres is not installed. See README, \"Tests\"."
+  exit 0
+fi
 PORT="${PG_TEST_PORT:-54329}"
 DIR="$(mktemp -d /tmp/ability-pg-XXXX)"
 
