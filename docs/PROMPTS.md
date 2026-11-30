@@ -302,7 +302,7 @@ My real-camera test with ?debug=1 (same person each time):
 Using these numbers:
 1. Propose a minimum similarity below which a record is NOT shown as 近い記録. Explain the choice in 3 sentences.
 2. If no record passes, show 「近い記録が見つかりませんでした」 with 「もう一度撮る」 and 「写真なしで探す」,
-   and log the attempt with outcome 'no_match' (new migration 0003; do not edit old migrations).
+   and log the attempt with outcome 'no_match' (new migration 0004 that keeps all existing outcomes incl. 'retake'; do not edit old migrations).
 3. If the numbers are too close together to pick a cutoff, instead improve src/lib/faceVector.ts
    (e.g. subtract the neutral resting face, re-weight head pose), bump FEATURES_MODEL, and explain.
 Put the cutoff in one named constant. Add unit tests. `npm test`, commit, push.
