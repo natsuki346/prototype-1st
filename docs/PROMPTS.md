@@ -253,3 +253,80 @@ Explain the change to me in 3–5 plain sentences.
 
 Then continue with **prompt 2** (Supabase) and **prompt 3** (milestone 2) in Claude Code,
 and use **A** in Antigravity after each one to check the screens.
+
+---
+
+# Repair round 2 (after the first walkthrough, Nov 30)
+
+Already fixed by commit c0c03f5: retry after model error, every attempt logged with an outcome,
+wording (5–8), search kept on back, 44px controls, 「どれも当てはまらない」 above results.
+
+## R1. Antigravity or Claude Code: re-check the fixes (no code changes)
+
+```
+Read CLAUDE.md first. Run `git pull`, `npm install`, `npm run dev:demo`.
+Commit c0c03f5 claims to fix these items from the last walkthrough:
+1 retry after face-model error, 2 every attempt logged with an outcome, 5–8 wording,
+9 whole frame visible after capture, 10 「保存しました」 hides by itself, 11 search kept after 戻る,
+13 all controls ≥ 44px, 14 「どれも当てはまらない」 above the results.
+Check each one on a 375×667 and a 390×844 screen and answer: fixed / not fixed / new problem.
+For item 2, print window.__abilityDemo.usageLog after doing: no face, retake, choose, none fit,
+and the no-photo search with a choice. Do NOT change code. Short report with screenshots.
+```
+
+## R2. Claude Code: make the first photo fast (item 12)
+
+```
+Read CLAUDE.md first and keep its hard rules (the video frame is never drawn to a canvas, saved or uploaded).
+
+The first face reading takes ~3 s on a Mac (longer on phones) because the face model downloads
+and starts on the first tap. Make it feel fast:
+1. Start loading the model as soon as the user logs in (both modes), not when they tap.
+2. While it is still loading, the capture button shows 「準備中…」 and is disabled;
+   when ready it shows the normal label. If loading fails, show the existing error with a retry.
+3. Make sure the model file is cached by the browser after the first download
+   (check the response headers / service worker; do NOT cache any API responses).
+4. Measure: time from page open to "ready", and first-tap time, before and after. Report both.
+Keep all tests passing (`npm test`), add a unit test if you add logic. Commit and push.
+```
+
+## R3. Claude Code: minimum match score (item 4) — only after the real camera test
+
+```
+Read CLAUDE.md first. The app must only say "similar to" (近い記録) when a record really is similar.
+
+My real-camera test with ?debug=1 (same person each time):
+[for each try: face I made → records shown → their similarity numbers]
+[also: faces that match NO record → the numbers shown]
+
+Using these numbers:
+1. Propose a minimum similarity below which a record is NOT shown as 近い記録. Explain the choice in 3 sentences.
+2. If no record passes, show 「近い記録が見つかりませんでした」 with 「もう一度撮る」 and 「写真なしで探す」,
+   and log the attempt with outcome 'no_match' (new migration 0003; do not edit old migrations).
+3. If the numbers are too close together to pick a cutoff, instead improve src/lib/faceVector.ts
+   (e.g. subtract the neutral resting face, re-weight head pose), bump FEATURES_MODEL, and explain.
+Put the cutoff in one named constant. Add unit tests. `npm test`, commit, push.
+```
+
+## R4. Claude Code: parent form on small phones (item 15)
+
+```
+Read CLAUDE.md first. On a 375×667 screen the parent's 「保存する」 button is ~100px below the fold
+after taking a photo (camera preview + message + 3 fields). Keep the flow photo-first.
+Make 「保存する」 always reachable without hunting: e.g. a sticky save bar at the bottom that stays above
+the on-screen keyboard, or a smaller preview in the form step. Test on 375×667 and 390×844, with the
+keyboard open (iOS Safari and Android Chrome behave differently — use visualViewport if needed).
+Only change screens/styles/ja.ts. `npm test`, commit, push, show screenshots.
+```
+
+## R5. Decide what counts as one "use" (pass bar a)
+
+Every attempt is now logged. Write the rule down BEFORE the pilot, in CLAUDE.md under Pass bars.
+Recommended: one use = one tap of 「様子が変わった」 or 「写真なしで探す」, whatever happened next.
+Then use this prompt in Claude Code:
+
+```
+Read CLAUDE.md. Add this definition under "Pass bars": [paste the rule].
+Then make the admin CSV export (milestone 2, prompt 3) count uses by exactly this rule,
+and add a test with sample log rows that checks the daily count per staff member.
+```
