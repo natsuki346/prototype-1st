@@ -1,0 +1,203 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLoad, useSession } from '../../app/context';
+import { CameraView, useCamera } from '../../components/Camera';
+import { Header, Page, RecordCard, Status } from '../../components/ui';
+import { ja } from '../../i18n/ja';
+import { extractFeatures, preloadFaceModel } from '../../lib/faceExtractor';
+import { topByFace } from '../../lib/faceVector';
+import { rankRecords } from '../../lib/textMatch';
+import type { CareRecord, InputMode } from '../../lib/types';
+
+/** /staff → straight to the first person. */
+export function StaffStart() {
+  const { repo } = useSession();
+  const { data, error, loading } = useLoad(() => repo.listPeople(), [repo]);
+  if (data && data.length > 0) return <Navigate to={`/staff/${data[0].id}`} replace />;
+  return (
+    <>
+      <Header mode="staff" />
+      <Page>
+        <Status loading={loading} error={error} />
+        {data?.length === 0 && <p className="muted">{ja.staff.noPeople}</p>}
+      </Page>
+    </>
+  );
+}
+
+type View =
+  | { v: 'camera' }
+  | { v: 'reading' }
+  | { v: 'results'; shown: CareRecord[] }
+  | { v: 'noface' }
+  | { v: 'error' }
+  | { v: 'done' };
+
+/** The staff's one screen: camera + 「様子が変わった」 → up to 3 parent records → choose. */
+export function StaffCameraScreen() {
+  const { personId = '' } = useParams();
+  const { repo } = useSession();
+  const nav = useNavigate();
+  const people = useLoad(() => repo.listPeople(), [repo]);
+  const records = useLoad(() => repo.listRecords(personId), [repo, personId]);
+  const cam = useCamera();
+  const [view, setView] = useState<View>({ v: 'camera' });
+
+  useEffect(() => { preloadFaceModel(); }, []);
+  useEffect(() => { setView({ v: 'camera' }); }, [personId]);
+
+  const withPhoto = (records.data ?? []).filter(r => r.faceFeatures).length;
+
+  async function capture() {
+    const video = cam.videoRef.current;
+    if (!video) return;
+    cam.freeze();
+    setView({ v: 'reading' });
+    try {
+      const features = await extractFeatures(video);
+      if (!features) { setView({ v: 'noface' }); cam.resume(); return; }
+      setView({ v: 'results', shown: topByFace(features, records.data ?? [], 3) });
+    } catch {
+      setView({ v: 'error' });
+      cam.resume();
+    }
+  }
+
+  async function choose(shown: CareRecord[], chosen: CareRecord | null) {
+    try {
+      await repo.logLookup({
+        personId, inputMode: 'photo', shownRecordIds: shown.map(r => r.id),
+        chosenRecordId: chosen?.id ?? null, noneFit: chosen === null,
+      });
+    } catch { /* logging must never block care */ }
+    setView({ v: 'done' });
+    setTimeout(() => { setView({ v: 'camera' }); cam.resume(); }, 1200);
+  }
+
+  function again() { setView({ v: 'camera' }); cam.resume(); }
+
+  const showCamera = view.v === 'camera' || view.v === 'reading' || view.v === 'noface' || view.v === 'error';
+
+  return (
+    <>
+      <Header mode="staff" people={people.data ?? undefined} personId={personId} onPerson={id => nav(`/staff/${id}`)} />
+      <Page>
+        <div className={showCamera ? '' : 'hidden'}>
+          <CameraView cam={cam} />
+        </div>
+
+        {view.v === 'camera' && (
+          <button className="huge" onClick={capture} disabled={cam.state !== 'on'}>{ja.staff.somethingChanged}</button>
+        )}
+        {view.v === 'reading' && <p className="muted center">{ja.camera.reading}</p>}
+        {view.v === 'noface' && (
+          <>
+            <p className="error">{ja.camera.noFace}</p>
+            <button className="huge" onClick={capture}>{ja.staff.somethingChanged}</button>
+          </>
+        )}
+        {view.v === 'error' && <p className="error">{ja.camera.modelError}</p>}
+
+        {view.v === 'results' && (
+          <>
+            <h2 className="results-title">{ja.staff.results}</h2>
+            {view.shown.length === 0 && <p className="muted">{ja.staff.noPhotoRecords}</p>}
+            {view.shown.map(r => (
+              <RecordCard key={r.id} record={r}>
+                <button className="big" onClick={() => choose(view.shown, r)}>{ja.staff.choose}</button>
+              </RecordCard>
+            ))}
+            <p className="note">{ja.staff.note}</p>
+            {view.shown.length > 0 && (
+              <button className="secondary" onClick={() => choose(view.shown, null)}>{ja.staff.noneFit}</button>
+            )}
+            <button className="link center-link" onClick={again}>{ja.staff.again}</button>
+          </>
+        )}
+
+        {view.v === 'done' && <p className="toast big-toast" role="status">{ja.staff.thanks}</p>}
+
+        {view.v !== 'done' && (
+          <Link className="link center-link" to={`/staff/${personId}/signs`}>
+            {ja.staff.withoutPhoto}{records.data && withPhoto === 0 && records.data.length > 0 ? '（写真つきの記録はまだありません）' : ''}
+          </Link>
+        )}
+      </Page>
+    </>
+  );
+}
+
+/** Fallback without photo: type what you see, or pick from the list. */
+export function StaffSignList() {
+  const { personId = '' } = useParams();
+  const { repo } = useSession();
+  const [params, setParams] = useSearchParams();
+  const q = params.get('q') ?? '';
+  const records = useLoad(() => repo.listRecords(personId), [repo, personId]);
+
+  const ranked = useMemo(() => rankRecords(q, records.data ?? []), [q, records.data]);
+  const hasQuery = q.trim().length > 0;
+  const rankedIds = new Set(ranked.map(r => r.record.id));
+  const rest = hasQuery ? (records.data ?? []).filter(r => !rankedIds.has(r.id)) : [];
+  const mode: InputMode = hasQuery ? 'text' : 'list';
+
+  return (
+    <>
+      <Header title={ja.staff.withoutPhoto} back={`/staff/${personId}`} mode="staff" />
+      <Page>
+        <input className="search" type="search" placeholder={ja.staff.searchPlaceholder} value={q}
+          onChange={e => setParams(e.target.value ? { q: e.target.value } : {}, { replace: true })}
+          aria-label={ja.staff.searchPlaceholder} />
+        <Status loading={records.loading} error={records.error} />
+        {records.data?.length === 0 && <p className="muted">{ja.staff.noRecords}</p>}
+        {hasQuery && ranked.length === 0 && (records.data?.length ?? 0) > 0 && <p className="muted">{ja.staff.noMatch}</p>}
+        <ul className="list">
+          {[...ranked.map(x => x.record), ...rest].map((record, i) => (
+            <li key={record.id}>
+              <Link className={`row ${hasQuery && i < 3 && rankedIds.has(record.id) ? 'top' : ''} ${rankedIds.has(record.id) ? '' : 'dim'}`}
+                to={`/staff/${personId}/record/${record.id}?m=${mode}`}>
+                <strong>{record.signText}</strong>
+                {rankedIds.has(record.id) && <span className="muted clamp">{record.meaning}</span>}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </Page>
+    </>
+  );
+}
+
+export function StaffRecordDetail() {
+  const { personId = '', recordId = '' } = useParams();
+  const [params] = useSearchParams();
+  const { repo } = useSession();
+  const nav = useNavigate();
+  const { data, error, loading } = useLoad(() => repo.getRecord(recordId), [repo, recordId]);
+  const [done, setDone] = useState(false);
+
+  async function choose() {
+    try {
+      await repo.logLookup({
+        personId, inputMode: params.get('m') === 'text' ? 'text' : 'list',
+        shownRecordIds: [recordId], chosenRecordId: recordId, noneFit: false,
+      });
+    } catch { /* never block care */ }
+    setDone(true);
+    setTimeout(() => nav(`/staff/${personId}`), 1200);
+  }
+
+  return (
+    <>
+      <Header title={ja.common.parentRecord} back={`/staff/${personId}/signs`} mode="staff" />
+      <Page>
+        <Status loading={loading} error={error} />
+        {done ? <p className="toast big-toast" role="status">{ja.staff.thanks}</p> : data && (
+          <RecordCard record={data}>
+            <button className="big" onClick={choose}>{ja.staff.choose}</button>
+          </RecordCard>
+        )}
+        <p className="note">{ja.staff.note}</p>
+      </Page>
+    </>
+  );
+}

@@ -1,0 +1,179 @@
+# Prompts for Claude Code / Antigravity
+
+Copy one prompt at a time, in order. Start a new session for each step.
+Each prompt already tells the tool to read `CLAUDE.md` (Antigravity does not read it on its own).
+
+After every step:
+- `npm test` passes
+- you tried it yourself on your phone
+- commit with a short message
+
+---
+
+## 0. First session: check the project
+
+```
+Read CLAUDE.md and docs/PROPOSAL.md first. They contain hard rules for this project
+(no images stored anywhere, no medical wording, the app never says what the person feels,
+staff never write records, each facility sees only its own data).
+
+Then:
+1. Run `npm install` and `npm test` and tell me the results.
+2. Run `VITE_DEMO=1 npm run dev` and confirm the app starts.
+3. Give me a short summary (max 10 lines) of how the code is organised:
+   which file does the parent screen, which does the staff screen, where face features are computed,
+   where matching happens.
+
+Do not change any code in this session.
+```
+
+---
+
+## 1. Phone camera test (most important — do this first)
+
+```
+Read CLAUDE.md first and follow its hard rules.
+
+I need to check that photo matching works with a real face on my phone, because it was only
+tested with a fake extractor so far.
+
+Add a debug panel to the STAFF camera screen that is only visible when the URL has `?debug=1`:
+- after 「様子が変わった」, show under each of the 3 results its cosine similarity (2 decimals)
+  and the record id
+- also show: whether a face was found, how long feature extraction took (ms),
+  and which model path loaded (local or Google URL)
+- show the top 5 blendshape names with the highest scores for the current photo
+  (names and numbers only)
+
+Rules:
+- Do NOT draw the video to a canvas, do NOT save or upload any image, not even in debug mode.
+- Debug text is developer-only; it can be English. Normal staff UI stays Japanese.
+- Keep src/lib/faceVector.ts pure and keep its unit tests passing. Add a test if you change it.
+
+Then tell me how to open the app on my phone over HTTPS (the camera needs HTTPS),
+using `vite --host` with a tunnel or a Vercel preview — whichever is simpler.
+```
+
+After this, test on your phone in demo mode: as the parent, record 4–5 clearly different signs
+(eyes closed, mouth open, head turned left, head turned right, smiling). Then switch to staff and
+make each face again. Write down how often the right record comes first.
+If it is wrong often, use prompt 1b.
+
+### 1b. (only if matching is poor)
+
+```
+Read CLAUDE.md first.
+
+On a real phone, photo matching often puts the wrong record first. Here is what I observed:
+[paste your notes: which sign you made → which record came first → the debug scores]
+
+Improve matching in src/lib/faceVector.ts without storing anything new except numbers.
+Ideas to consider (pick what the data supports, explain why):
+- subtract a neutral baseline so cosine compares changes, not the resting face
+- different weights for head pose vs expression
+- use only the blendshapes that actually vary between my records
+If the vector format changes, bump FEATURES_MODEL to a new version string,
+and make the parent screen show which records need a new photo.
+Add unit tests for the new behaviour. Keep all existing tests passing.
+```
+
+---
+
+## 2. Supabase (Tokyo) + deploy
+
+```
+Read CLAUDE.md, README.md and supabase/migrations/0001_init.sql first.
+
+Help me connect the app to a real Supabase project, step by step. I will do the clicks
+in the dashboard; you tell me exactly what to do and write any files needed.
+
+1. The project must be in region Northeast Asia (Tokyo), ap-northeast-1. Remind me to check this.
+2. Apply supabase/migrations/0001_init.sql (via the Supabase CLI if I have it, otherwise the SQL editor).
+3. Turn OFF public sign-ups (only I create logins).
+4. Help me fill in supabase/seed_pilot.sql for a TEST setup: 1 facility, 1 admin (me),
+   1 staff, 1 parent, 1 person with a nickname. Do not put real names in the repo —
+   keep the filled-in seed file out of git (add it to .gitignore).
+5. Create .env with VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY (never commit .env).
+6. Deploy to Vercel. Set the env vars there. Confirm the deployed site is HTTPS.
+7. Give me a checklist to confirm on the real backend:
+   - parent can add a record with a photo
+   - staff sees it and photo matching works
+   - a second test parent CANNOT see the first family's records
+   - usage_log gets a row when staff taps 「これが近い」
+
+Do not weaken any row-level security policy. If something fails, show me the error first.
+```
+
+---
+
+## 3. Milestone 2: finish the pilot log + CSV export
+
+```
+Read CLAUDE.md, docs/PROPOSAL.md and supabase/migrations/0001_init.sql first.
+
+Finish milestone 2. The pilot's pass bars are:
+(a) staff use the app 3+ times a day on average,
+(b) staff change how they respond because of a parent's record.
+The log must let us measure both.
+
+Already done: each lookup is logged in usage_log with shown_record_ids, chosen_record_id, none_fit, input_mode.
+
+Add:
+1. After staff tap 「これが近い」 or 「どれも当てはまらない」, show ONE short follow-up screen:
+   - 「何をしましたか？」 free text (optional, 1 line is fine)
+   - 「記録を見て、対応を変えましたか？」 はい / いいえ   ← this measures pass bar (b)
+   - 「助けになりましたか？」 はい / 少し / いいえ
+   - a 「あとで」 button that skips it
+   Save into the same usage_log row (update the row that was just inserted).
+   This needs a new column for "changed response" — write a new migration file
+   supabase/migrations/0002_*.sql (do not edit 0001).
+2. A small 「知らせてほしかった」 button on the staff camera screen. One tap = one usage_log row
+   with event_type 'wish_alert' and an optional short note. Keep it one tap; note is optional.
+3. Admin-only export screen (role = admin):
+   - download CSV of usage_log for a chosen date range
+     (columns: date/time JST, staff display name, person nickname, input mode, chosen sign text,
+     none_fit, action_text, changed_response, helped, event_type)
+   - a table: uses per staff member per day, and the average per day
+   - CSV must open correctly in Excel in Japanese (UTF-8 with BOM)
+4. Tests: extend tests/rls.test.ts — staff can update only their own log rows,
+   parents cannot read usage_log, admin of another facility sees nothing.
+
+Keep the staff flow fast: the follow-up must never block going back to the camera.
+All UI text in Japanese in src/i18n/ja.ts. No medical wording.
+```
+
+---
+
+## 4. Family test (before the facility)
+
+```
+Read CLAUDE.md first.
+
+I am about to test the app with my own family for one week before the facility pilot.
+Prepare:
+1. A one-page guide in Japanese for the parent (how to record: photo first, then the 3 fields),
+   as docs/guide-parent.md. Simple words, short sentences.
+2. A one-page guide in Japanese for staff (camera → 「様子が変わった」 → choose → follow-up),
+   as docs/guide-staff.md.
+3. A checklist for me (English is fine) of things to watch during the week:
+   crashes, slow steps, signs that photo matching misses, wording that confuses people.
+4. A delete-all rehearsal: walk me through calling delete_person_data on the test person,
+   and confirm afterwards that no rows remain.
+Do not change app code in this session unless I ask.
+```
+
+---
+
+## Bug report template (use any time)
+
+```
+Read CLAUDE.md first and keep its hard rules.
+
+Bug: [what you did] → [what you expected] → [what happened]
+Device / browser: [e.g. iPhone 13, Safari]
+Error message (if any): [paste]
+Screenshot: [attach]
+
+Find the cause first and tell me before changing code. Then fix it, add a test that would have
+caught it if possible, and run `npm test`.
+```
