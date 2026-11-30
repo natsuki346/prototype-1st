@@ -31,6 +31,9 @@ Do not change any code in this session.
 
 ## 1. Phone camera test (most important — do this first)
 
+> Already built (Nov 30): the `?debug=1` panel and `npm run dev:phone`. See README.
+> Skip the prompt below and go straight to testing on your phone; use 1b if matching is poor.
+
 ```
 Read CLAUDE.md first and follow its hard rules.
 

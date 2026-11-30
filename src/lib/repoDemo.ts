@@ -26,6 +26,15 @@ export const DEMO_USERS: Profile[] = [
   { id: 'u-admin', facilityId: 'f1', role: 'admin', displayName: '管理者' },
 ];
 
+/**
+ * Seed records get fake face vectors ONLY in automated browser tests (which inject a fake extractor).
+ * With a real camera, fake vectors would compete with real ones, so seeds start without a photo.
+ */
+function seedFace(id: string): { faceFeatures: number[] | null; featuresModel: string | null } {
+  const testing = typeof window !== 'undefined' && '__abilityFakeFace' in window;
+  return testing ? { faceFeatures: makeDemoVector(id), featuresModel: FEATURES_MODEL } : { faceFeatures: null, featuresModel: null };
+}
+
 export function createDemoRepo(): Repo {
   const people: Person[] = [
     { id: 'p-haru', displayName: 'はる' },
@@ -34,19 +43,19 @@ export function createDemoRepo(): Repo {
   const guardians: Record<string, string[]> = { 'u-parent': ['p-haru'] };
   const t = now();
   const records: CareRecord[] = [
-    { id: 'r1', faceFeatures: makeDemoVector('r1'), featuresModel: FEATURES_MODEL, personId: 'p-haru', signText: '目をこすって、頭を左に向ける',
+    { id: 'r1', ...seedFace('r1'), personId: 'p-haru', signText: '目をこすって、頭を左に向ける',
       meaning: '眠くなってきたときによくします。疲れているのだと思います。',
       whatHelps: '部屋を少し暗くして、5分ほど横になれるようにすると落ち着きます。', createdAt: t, updatedAt: t },
-    { id: 'r2', faceFeatures: makeDemoVector('r2'), featuresModel: FEATURES_MODEL, personId: 'p-haru', signText: '手を口に持っていき、指をかむ',
+    { id: 'r2', ...seedFace('r2'), personId: 'p-haru', signText: '手を口に持っていき、指をかむ',
       meaning: 'お腹がすいたときか、のどがかわいたときが多いです。',
       whatHelps: 'まず水を少し。それでも続くときはおやつの時間を早めています。', createdAt: t, updatedAt: t },
-    { id: 'r3', faceFeatures: makeDemoVector('r3'), featuresModel: FEATURES_MODEL, personId: 'p-haru', signText: '体を前後にゆらし、声が大きくなる',
+    { id: 'r3', ...seedFace('r3'), personId: 'p-haru', signText: '体を前後にゆらし、声が大きくなる',
       meaning: 'まわりの音が大きすぎて、いやなのだと思います。',
       whatHelps: '静かな部屋に移るか、イヤーマフをつけると落ち着きます。', createdAt: t, updatedAt: t },
-    { id: 'r4', faceFeatures: makeDemoVector('r4'), featuresModel: FEATURES_MODEL, personId: 'p-haru', signText: '笑顔で手をたたく',
+    { id: 'r4', ...seedFace('r4'), personId: 'p-haru', signText: '笑顔で手をたたく',
       meaning: 'うれしいとき、楽しいときのサインです。',
       whatHelps: '同じ遊びを続けると喜びます。', createdAt: t, updatedAt: t },
-    { id: 'r5', faceFeatures: makeDemoVector('r5'), featuresModel: FEATURES_MODEL, personId: 'p-sora', signText: '顔をそむけて目を閉じる',
+    { id: 'r5', ...seedFace('r5'), personId: 'p-sora', signText: '顔をそむけて目を閉じる',
       meaning: '光がまぶしいときにします。',
       whatHelps: 'カーテンを閉めるか、窓から離れた席へ。', createdAt: t, updatedAt: t },
   ];

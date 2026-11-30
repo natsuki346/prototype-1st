@@ -11,7 +11,9 @@
     "typecheck": "tsc",
     "postinstall": "node scripts/copy-mediapipe.mjs",
     "fetch-model": "mkdir -p public/models && curl -fL -o public/models/face_landmarker.task https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
-    "prebuild": "node scripts/copy-mediapipe.mjs"
+    "prebuild": "node scripts/copy-mediapipe.mjs",
+    "dev:phone": "VITE_DEMO=1 vite --host --mode phone",
+    "dev:demo": "VITE_DEMO=1 vite"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "^1.2.3",
@@ -25,6 +27,7 @@
     "@types/pg": "^8.23.1",
     "@types/react": "^18.3.32",
     "@types/react-dom": "^18.3.7",
+    "@vitejs/plugin-basic-ssl": "^1.2.0",
     "@vitejs/plugin-react": "^4.7.0",
     "pg": "^8.23.1",
     "playwright": "^1.63.0",

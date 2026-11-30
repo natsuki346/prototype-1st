@@ -4,8 +4,8 @@ import { useLoad, useSession } from '../../app/context';
 import { CameraView, useCamera } from '../../components/Camera';
 import { Header, Page, RecordCard, Status } from '../../components/ui';
 import { ja } from '../../i18n/ja';
-import { extractFeatures, preloadFaceModel } from '../../lib/faceExtractor';
-import { topByFace } from '../../lib/faceVector';
+import { extractFeatures, getLastDebug, preloadFaceModel, type ExtractDebug } from '../../lib/faceExtractor';
+import { rankByFace } from '../../lib/faceVector';
 import { rankRecords } from '../../lib/textMatch';
 import type { CareRecord, InputMode } from '../../lib/types';
 
@@ -28,7 +28,7 @@ export function StaffStart() {
 type View =
   | { v: 'camera' }
   | { v: 'reading' }
-  | { v: 'results'; shown: CareRecord[] }
+  | { v: 'results'; shown: CareRecord[]; scores: Record<string, number> }
   | { v: 'noface' }
   | { v: 'error' }
   | { v: 'done' };
@@ -42,6 +42,10 @@ export function StaffCameraScreen() {
   const records = useLoad(() => repo.listRecords(personId), [repo, personId]);
   const cam = useCamera();
   const [view, setView] = useState<View>({ v: 'camera' });
+  const [searchParams] = useSearchParams();
+  // Developer-only panel: add ?debug=1 to the URL (before or after the #)
+  const debug = searchParams.get('debug') === '1' || new URLSearchParams(window.location.search).get('debug') === '1';
+  const [dbg, setDbg] = useState<ExtractDebug | null>(null);
 
   useEffect(() => { preloadFaceModel(); }, []);
   useEffect(() => { setView({ v: 'camera' }); }, [personId]);
@@ -55,8 +59,14 @@ export function StaffCameraScreen() {
     setView({ v: 'reading' });
     try {
       const features = await extractFeatures(video);
+      setDbg(getLastDebug());
       if (!features) { setView({ v: 'noface' }); cam.resume(); return; }
-      setView({ v: 'results', shown: topByFace(features, records.data ?? [], 3) });
+      const ranked = rankByFace(features, records.data ?? []).slice(0, 3);
+      setView({
+        v: 'results',
+        shown: ranked.map(x => x.record),
+        scores: Object.fromEntries(ranked.map(x => [x.record.id, x.score])),
+      });
     } catch {
       setView({ v: 'error' });
       cam.resume();
@@ -104,6 +114,7 @@ export function StaffCameraScreen() {
             {view.shown.length === 0 && <p className="muted">{ja.staff.noPhotoRecords}</p>}
             {view.shown.map(r => (
               <RecordCard key={r.id} record={r}>
+                {debug && <code className="debug">similarity {view.scores[r.id]?.toFixed(3)} · id {r.id}</code>}
                 <button className="big" onClick={() => choose(view.shown, r)}>{ja.staff.choose}</button>
               </RecordCard>
             ))}
@@ -116,6 +127,17 @@ export function StaffCameraScreen() {
         )}
 
         {view.v === 'done' && <p className="toast big-toast" role="status">{ja.staff.thanks}</p>}
+
+        {debug && (
+          <pre className="debug">
+            {`DEBUG
+records: ${records.data?.length ?? 0} (with photo: ${withPhoto})
+${dbg ? `face found: ${dbg.faceFound}
+extract: ${dbg.ms} ms
+model: ${dbg.model}
+top shapes: ${dbg.topShapes.map(t => `${t.name} ${t.score}`).join(', ') || '-'}` : 'no capture yet'}`}
+          </pre>
+        )}
 
         {view.v !== 'done' && (
           <Link className="link center-link" to={`/staff/${personId}/signs`}>

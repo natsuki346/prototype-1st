@@ -1,10 +1,13 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import basicSsl from '@vitejs/plugin-basic-ssl';
 import { VitePWA } from 'vite-plugin-pwa';
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
+    // `npm run dev:phone`: HTTPS with a self-signed certificate so a phone on the same Wi-Fi can use the camera.
+    ...(mode === 'phone' ? [basicSsl()] : []),
     VitePWA({
       registerType: 'autoUpdate',
       manifest: {
@@ -22,4 +25,4 @@ export default defineConfig({
     }),
   ],
   test: { include: ['src/**/*.test.ts', 'tests/**/*.test.ts'] },
-});
+}));

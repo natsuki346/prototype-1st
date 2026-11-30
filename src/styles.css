@@ -85,3 +85,4 @@ button:disabled { opacity: 0.6; }
 .record-card .big { margin-top: 0.2rem; }
 input::placeholder, textarea::placeholder { color: #a3a09a; }
 .camera-small .camera { max-height: 22vh; aspect-ratio: 4 / 3; }
+.debug { display: block; font-family: ui-monospace, Menlo, monospace; font-size: 0.75rem; background: #222; color: #9fe3c9; padding: 0.5rem 0.7rem; border-radius: 8px; white-space: pre-wrap; margin: 0; }

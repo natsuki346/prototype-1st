@@ -49,14 +49,17 @@ export function cosine(a: number[], b: number[]): number {
   return na && nb ? dot / Math.sqrt(na * nb) : 0;
 }
 
-/** The k parent records whose photo vector is closest to the staff photo. */
-export function topByFace(query: number[], records: CareRecord[], k = 3): CareRecord[] {
+/** Records with a comparable photo vector, closest first, with their similarity (for debug view). */
+export function rankByFace(query: number[], records: CareRecord[]): { record: CareRecord; score: number }[] {
   return records
     .filter(r => r.faceFeatures && r.featuresModel === FEATURES_MODEL && r.faceFeatures.length === query.length)
-    .map(r => ({ r, s: cosine(query, r.faceFeatures!) }))
-    .sort((a, b) => b.s - a.s)
-    .slice(0, k)
-    .map(x => x.r);
+    .map(record => ({ record, score: cosine(query, record.faceFeatures!) }))
+    .sort((a, b) => b.score - a.score);
+}
+
+/** The k parent records whose photo vector is closest to the staff photo. */
+export function topByFace(query: number[], records: CareRecord[], k = 3): CareRecord[] {
+  return rankByFace(query, records).slice(0, k).map(x => x.record);
 }
 
 const round = (x: number) => Math.round(x * 1e4) / 1e4;

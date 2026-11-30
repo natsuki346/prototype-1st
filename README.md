@@ -5,7 +5,17 @@ Brief and hard rules: `CLAUDE.md`. Structure, data model, screens: `docs/PROPOSA
 
 ## Try it without a backend
     npm install
-    VITE_DEMO=1 npm run dev        # in-memory demo data, nothing saved
+    npm run dev:demo               # in-memory demo data, nothing saved → http://localhost:5173
+
+Add `?debug=1` to the address (http://localhost:5173/?debug=1) to see the similarity score
+of each result and what the face model read. Developer use only.
+
+## Try it on your phone (same Wi-Fi)
+    npm run dev:phone
+Open the `Network: https://192.168.x.x:5173` address it prints on your phone.
+The phone warns about the certificate (it is self-signed, made on your Mac): choose
+"details" → "visit this website" (iPhone Safari) or "Advanced" → "Proceed" (Chrome).
+The camera only works over HTTPS, which is why this mode exists.
 
 ## Connect to Supabase (Tokyo)
 1. Create a Supabase project in region **Northeast Asia (Tokyo) / ap-northeast-1**.

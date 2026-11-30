@@ -14,12 +14,19 @@ const MODEL_PATHS = [
 
 let landmarker: Promise<FaceLandmarker> | null = null;
 
+/** Developer info about the last extraction (numbers and names only — never image data). */
+export interface ExtractDebug { ms: number; model: string; faceFound: boolean; topShapes: { name: string; score: number }[] }
+let loadedModel = '';
+let lastDebug: ExtractDebug | null = null;
+export const getLastDebug = () => lastDebug;
+
 async function load(): Promise<FaceLandmarker> {
   const fileset = await FilesetResolver.forVisionTasks(WASM_BASE);
   let lastErr: unknown;
   for (const modelAssetPath of MODEL_PATHS) {
     for (const delegate of ['GPU', 'CPU'] as const) {
       try {
+        loadedModel = `${modelAssetPath.startsWith('http') ? 'google' : 'local'} / ${delegate}`;
         return await FaceLandmarker.createFromOptions(fileset, {
           baseOptions: { modelAssetPath, delegate },
           runningMode: 'IMAGE',
@@ -42,11 +49,26 @@ export function preloadFaceModel(): void {
 
 /** Numeric features of the face currently in the video, or null if no face was found. */
 export async function extractFeatures(video: HTMLVideoElement): Promise<number[] | null> {
+  const t0 = performance.now();
   const fake = demoFake();
-  if (fake) return fake();
+  if (fake) {
+    const v = fake();
+    lastDebug = { ms: Math.round(performance.now() - t0), model: 'fake (test)', faceFound: !!v, topShapes: [] };
+    return v;
+  }
   if (!landmarker) landmarker = load();
   const lm = await landmarker;
-  return toFeatureVector(lm.detect(video));
+  const res = lm.detect(video);
+  const vector = toFeatureVector(res);
+  const cats = res.faceBlendshapes?.[0]?.categories ?? [];
+  lastDebug = {
+    ms: Math.round(performance.now() - t0),
+    model: loadedModel,
+    faceFound: !!vector,
+    topShapes: [...cats].sort((a, b) => b.score - a.score).slice(0, 5)
+      .map(c => ({ name: c.categoryName, score: Math.round(c.score * 100) / 100 })),
+  };
+  return vector;
 }
 
 /** Demo builds only: browser tests can inject a fake extractor (no camera model offline). */
