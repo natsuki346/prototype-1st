@@ -1,4 +1,4 @@
-import type { CareRecord, LookupInput, Person, Profile, RecordInput } from './types';
+import type { CareRecord, InputMode, LookupResult, Person, Profile, RecordInput } from './types';
 
 /** Data access used by the screens. Implemented by Supabase (real) and an in-memory demo. */
 export interface Repo {
@@ -19,6 +19,8 @@ export interface Repo {
   addRecord(personId: string, input: RecordInput): Promise<CareRecord>;
   updateRecord(id: string, input: RecordInput): Promise<CareRecord>;
   deleteRecord(id: string): Promise<void>;
-  /** Staff: log one lookup and what they chose (usage_log). */
-  logLookup(input: LookupInput): Promise<void>;
+  /** Staff: log the start of an attempt (every attempt counts). Returns the log row id. */
+  startLookup(personId: string, inputMode: InputMode, id?: string): Promise<string>;
+  /** Staff: record how the attempt ended, on the same row. */
+  finishLookup(logId: string, result: LookupResult): Promise<void>;
 }

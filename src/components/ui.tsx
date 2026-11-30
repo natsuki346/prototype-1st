@@ -23,14 +23,14 @@ export function Header({ title, back, mode, people, personId, onPerson }: {
         {back && <button className="link" onClick={() => nav(back)}>← {ja.common.back}</button>}
         {people && people.length > 1 && onPerson ? (
           <select className="person-select" value={personId} onChange={e => onPerson(e.target.value)}>
-            {people.map(p => <option key={p.id} value={p.id}>{p.displayName}さん</option>)}
+            {people.map(p => <option key={p.id} value={p.id}>{ja.common.san(p.displayName)}</option>)}
           </select>
         ) : (
-          <strong className="title">{title ?? (current ? `${current.displayName}さん` : '')}</strong>
+          <strong className="title">{title ?? (current ? ja.common.san(current.displayName) : '')}</strong>
         )}
         <span className="spacer" />
         {profile?.role === 'admin' && mode && (
-          <button className="link small" onClick={() => nav(`/${other}`)}>{ja.mode[other]}へ</button>
+          <button className="link small" onClick={() => nav(`/${other}`)}>{ja.mode.goTo(ja.mode[other])}</button>
         )}
         <button className="link small" onClick={() => repo.signOut()}>{ja.common.logout}</button>
       </div>

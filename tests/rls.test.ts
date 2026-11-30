@@ -1,7 +1,7 @@
 // Runs supabase/migrations/0001_init.sql against a real Postgres with a minimal
 // stand-in for Supabase's auth schema, then checks the access rules.
 // Run with: npm run test:rls   (skipped when PG_TEST_URL is not set)
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -51,7 +51,10 @@ d('row-level security', () => {
       alter default privileges in schema public grant all on tables to authenticated, anon;
       alter default privileges in schema public grant execute on functions to authenticated, anon;
     `);
-    await db.query(readFileSync(resolve(__dirname, '../supabase/migrations/0001_init.sql'), 'utf8'));
+    const dir = resolve(__dirname, '../supabase/migrations');
+    for (const f of readdirSync(dir).filter(f => f.endsWith('.sql')).sort()) {
+      await db.query(readFileSync(resolve(dir, f), 'utf8'));
+    }
 
     // Seed as superuser (operator)
     for (const id of Object.values(U)) await db.query('insert into auth.users values ($1)', [id]);
@@ -138,6 +141,19 @@ d('row-level security', () => {
     await expect(as(U.parentA,
       `insert into usage_log (staff_id, person_id, event_type) values ($1, $2, 'lookup')`, [U.parentA, personA]))
       .rejects.toThrow(/row-level security/);
+  });
+
+  it('every attempt starts a row; only its own staff can write the outcome', async () => {
+    const [row] = await as(U.staff1,
+      `insert into usage_log (staff_id, person_id, event_type, input_mode) values ($1, $2, 'lookup', 'photo') returning id, outcome`,
+      [U.staff1, personA]);
+    expect(row.outcome).toBeNull();
+    const [done] = await as(U.staff1, `update usage_log set outcome = 'no_face' where id = $1 returning outcome`, [row.id]);
+    expect(done.outcome).toBe('no_face');
+    await expect(as(U.staff1, `update usage_log set outcome = 'great' where id = $1`, [row.id])).rejects.toThrow(/check/);
+    expect(await as(U.admin1, `update usage_log set outcome = 'chosen' where id = $1 returning id`, [row.id])).toHaveLength(0);
+    expect(await as(U.parentA, 'select * from usage_log')).toHaveLength(0);
+    await db.query('delete from usage_log where id = $1', [row.id]);
   });
 
   it('admin sees all logs in the facility; staff see only their own', async () => {

@@ -42,6 +42,12 @@ export function ParentRecordScreen() {
   const step: 'photo' | 'form' = shot.state === 'ok' || skipped ? 'form' : 'photo';
 
   useEffect(() => { preloadFaceModel(); }, []);
+  // The "saved" message disappears on its own.
+  useEffect(() => {
+    if (!msg?.ok) return;
+    const t = setTimeout(() => setMsg(null), 2500);
+    return () => clearTimeout(t);
+  }, [msg]);
   useEffect(() => { repo.listRecords(personId).then(r => setCount(r.length)).catch(() => undefined); }, [repo, personId]);
 
   async function capture() {
@@ -102,7 +108,7 @@ export function ParentRecordScreen() {
               <button className="huge" onClick={capture} disabled={cam.state !== 'on'}>{ja.parent.capture}</button>
             )}
             {shot.state === 'noface' && <p className="error">{ja.camera.noFace}</p>}
-            {shot.state === 'error' && <p className="error">{ja.camera.modelError}</p>}
+            {shot.state === 'error' && <p className="error">{ja.camera.parentModelError}</p>}
             <button className="link center-link small" onClick={() => setSkipped(true)}>{ja.parent.skipPhoto}</button>
           </>
         )}
@@ -122,7 +128,7 @@ export function ParentRecordScreen() {
               </label>
               <label>
                 {ja.parent.meaningLabel}
-                <textarea rows={3} value={form.meaning} onChange={set('meaning')} maxLength={1000} required placeholder={ja.parent.meaningHint} />
+                <textarea rows={2} value={form.meaning} onChange={set('meaning')} maxLength={1000} required placeholder={ja.parent.meaningHint} />
               </label>
               <label>
                 {ja.parent.helpsLabel}

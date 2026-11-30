@@ -122,18 +122,24 @@ export function createSupabaseRepo(url: string, anonKey: string): Repo {
       check(await sb.from('records').delete().eq('id', id));
     },
 
-    async logLookup(input) {
+    async startLookup(personId, inputMode, id) {
       const me = await uid();
       if (!me) throw new Error('not signed in');
-      check(await sb.from('usage_log').insert({
-        staff_id: me,
-        person_id: input.personId,
-        event_type: 'lookup',
-        input_mode: input.inputMode,
-        shown_record_ids: input.shownRecordIds,
-        chosen_record_id: input.chosenRecordId,
-        none_fit: input.noneFit,
-      } as any));
+      const row = check(await sb.from('usage_log').insert({
+        ...(id ? { id } : {}), staff_id: me, person_id: personId, event_type: 'lookup', input_mode: inputMode,
+      } as any).select('id').single());
+      return row.id as string;
+    },
+
+    async finishLookup(logId, r) {
+      const patch: Record<string, unknown> = {
+        shown_record_ids: r.shownRecordIds,
+        chosen_record_id: r.chosenRecordId,
+        none_fit: r.outcome === 'none_fit',
+        outcome: r.outcome,
+      };
+      if (r.inputMode) patch.input_mode = r.inputMode;
+      check(await sb.from('usage_log').update(patch).eq('id', logId));
     },
   };
 }

@@ -26,11 +26,11 @@ h3 { font-size: 0.85rem; color: var(--muted); margin: 0 0 0.2rem; font-weight: 6
 .header-row { display: flex; align-items: center; gap: 0.75rem; justify-content: space-between; }
 .spacer { flex: 1; }
 .title { font-size: 1.1rem; }
-.person-select { font: inherit; font-weight: 700; font-size: 1.1rem; padding: 0.3rem 0.5rem; border-radius: 8px; border: 1px solid var(--line); background: #fff; }
+.person-select { min-height: 44px; font: inherit; font-weight: 700; font-size: 1.1rem; padding: 0.3rem 0.5rem; border-radius: 8px; border: 1px solid var(--line); background: #fff; }
 .badge { border-radius: 999px; padding: 0.05rem 0.6rem; color: #fff; font-size: 0.8rem; }
 .badge.parent { background: var(--parent); }
 .badge.staff { background: var(--staff); }
-.demo-bar { background: #fff4d6; border: 1px solid #ecd48a; border-radius: 8px; padding: 0.3rem 0.6rem; font-size: 0.8rem; margin-top: 0.4rem; }
+.demo-bar { background: #fff4d6; border: 1px solid #ecd48a; border-radius: 6px; padding: 0.1rem 0.5rem; font-size: 0.7rem; margin-top: 0.2rem; }
 
 .page { max-width: 640px; margin: 0 auto; padding: 0.8rem 1rem 2rem; display: flex; flex-direction: column; gap: 0.8rem; }
 .page.narrow { max-width: 420px; padding-top: 3rem; }
@@ -48,7 +48,7 @@ button:disabled { opacity: 0.6; }
 .big, .button.big { background: var(--accent); color: var(--accent-ink); font-weight: 700; padding: 0.95rem; }
 .secondary, .button.secondary { background: var(--card); color: var(--ink); border: 1px solid var(--line); }
 .danger { background: transparent; color: var(--danger); border: 1px solid var(--danger); }
-.link { align-self: flex-start; background: none; color: var(--accent); padding: 0.2rem 0; display: inline; font-size: inherit; }
+.link { align-self: flex-start; min-height: 44px; background: none; color: var(--accent); padding: 0.2rem 0; display: inline; font-size: inherit; }
 .huge { background: var(--accent); color: #fff; font-size: 1.6rem; font-weight: 800; padding: 2.2rem 1rem; border-radius: 20px; display: flex; flex-direction: column; gap: 0.4rem; align-items: center; }
 .huge .sub { font-size: 0.85rem; font-weight: 400; opacity: 0.9; }
 
@@ -79,10 +79,18 @@ button:disabled { opacity: 0.6; }
 .center { text-align: center; }
 .center-link { align-self: center; }
 .captured { background: #e3f1ed; color: var(--accent); border-radius: 10px; padding: 0.5rem 0.8rem; margin: 0; font-size: 0.9rem; font-weight: 600; }
-.toast { background: #e3f1ed; color: var(--accent); border-radius: 10px; padding: 0.6rem 0.8rem; margin: 0; font-weight: 700; text-align: center; }
-.big-toast { font-size: 1.3rem; padding: 2rem 1rem; }
+.toast { position: fixed; left: 50%; top: 4.5rem; transform: translateX(-50%); z-index: 5; box-shadow: 0 4px 16px rgba(0,0,0,0.15); background: #e3f1ed; color: var(--accent); border-radius: 10px; padding: 0.6rem 0.8rem; margin: 0; font-weight: 700; text-align: center; }
+.big-toast { position: static; transform: none; box-shadow: none; font-size: 1.2rem; padding: 2rem 1rem; }
 .results-title { margin: 0.2rem 0 0; font-size: 1rem; color: var(--muted); }
 .record-card .big { margin-top: 0.2rem; }
 input::placeholder, textarea::placeholder { color: #a3a09a; }
-.camera-small .camera { max-height: 22vh; aspect-ratio: 4 / 3; }
+.camera-small .camera { max-height: 20vh; aspect-ratio: 4 / 3; }
+.camera-small .camera video { object-fit: contain; } /* show the whole frame so the parent can check the face */
 .debug { display: block; font-family: ui-monospace, Menlo, monospace; font-size: 0.75rem; background: #222; color: #9fe3c9; padding: 0.5rem 0.7rem; border-radius: 8px; white-space: pre-wrap; margin: 0; }
+.result-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.result-actions button { padding: 0.65rem 0.4rem; font-size: 0.95rem; }
+/* Parent form step: keep it compact so 「保存する」 is reachable on small phones */
+.camera-small .flip { display: none; }
+.captured { font-size: 0.8rem; padding: 0.35rem 0.6rem; }
+.page form.stack { gap: 0.6rem; }
+.page form.stack label { font-size: 0.95rem; }

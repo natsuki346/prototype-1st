@@ -20,10 +20,20 @@ let loadedModel = '';
 let lastDebug: ExtractDebug | null = null;
 export const getLastDebug = () => lastDebug;
 
+/** Use the self-hosted model only if it exists (avoids failed requests on a fresh install). */
+async function modelPaths(): Promise<string[]> {
+  try {
+    const res = await fetch(MODEL_PATHS[0], { method: 'HEAD' });
+    const type = res.headers.get('content-type') ?? '';
+    if (res.ok && !type.includes('text/html')) return MODEL_PATHS;
+  } catch { /* fall through */ }
+  return MODEL_PATHS.slice(1);
+}
+
 async function load(): Promise<FaceLandmarker> {
   const fileset = await FilesetResolver.forVisionTasks(WASM_BASE);
   let lastErr: unknown;
-  for (const modelAssetPath of MODEL_PATHS) {
+  for (const modelAssetPath of await modelPaths()) {
     for (const delegate of ['GPU', 'CPU'] as const) {
       try {
         loadedModel = `${modelAssetPath.startsWith('http') ? 'google' : 'local'} / ${delegate}`;

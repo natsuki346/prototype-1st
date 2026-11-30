@@ -35,11 +35,12 @@ export interface RecordInput {
 
 export type InputMode = 'photo' | 'list' | 'text';
 
-/** One staff lookup (pilot data). */
-export interface LookupInput {
-  personId: string;
-  inputMode: InputMode;
+export type LookupOutcome = 'chosen' | 'none_fit' | 'no_face' | 'no_records' | 'error';
+
+/** How a staff attempt ended (pilot data). Written onto the row created by startLookup. */
+export interface LookupResult {
+  inputMode?: InputMode;
   shownRecordIds: string[];
   chosenRecordId: string | null;
-  noneFit: boolean;
+  outcome: LookupOutcome;
 }

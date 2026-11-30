@@ -3,7 +3,7 @@
 // Access rules mirror the database RLS so the demo behaves like the real app.
 import type { Repo } from './repo';
 import { FEATURES_MODEL } from './faceVector';
-import type { CareRecord, LookupInput, Person, Profile, RecordInput } from './types';
+import type { CareRecord, InputMode, LookupResult, Person, Profile, RecordInput } from './types';
 
 /** Deterministic fake face vector for demo records (55 numbers, same shape as the real ones). */
 export function makeDemoVector(seed: string, noise = 0): number[] {
@@ -59,7 +59,8 @@ export function createDemoRepo(): Repo {
       meaning: '光がまぶしいときにします。',
       whatHelps: 'カーテンを閉めるか、窓から離れた席へ。', createdAt: t, updatedAt: t },
   ];
-  const usageLog: (LookupInput & { staffId: string; at: string })[] = [];
+  type LogRow = { id: string; personId: string; staffId: string; at: string; inputMode: InputMode } & Partial<LookupResult>;
+  const usageLog: LogRow[] = [];
   (window as unknown as { __abilityDemo: unknown }).__abilityDemo = { usageLog, makeDemoVector };
   let current: Profile | null = null;
   const listeners = new Set<() => void>();
@@ -118,9 +119,17 @@ export function createDemoRepo(): Repo {
       records.splice(i, 1);
       await delay(null);
     },
-    async logLookup(input) {
+    async startLookup(personId, inputMode, id) {
       if (!current || current.role === 'parent') throw new Error('not allowed');
-      usageLog.push({ ...input, staffId: current.id, at: now() });
+      if (id && usageLog.some(x => x.id === id)) throw new Error('duplicate');
+      const row: LogRow = { id: id ?? newId(), personId, staffId: current.id, at: now(), inputMode };
+      usageLog.push(row);
+      return delay(row.id);
+    },
+    async finishLookup(logId, r) {
+      const row = usageLog.find(x => x.id === logId);
+      if (!row || row.staffId !== current?.id) throw new Error('not allowed');
+      Object.assign(row, r, { inputMode: r.inputMode ?? row.inputMode });
       await delay(null);
     },
   };

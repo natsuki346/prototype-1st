@@ -21,7 +21,7 @@ Core idea: the AI finds the parent's record. It does not judge feelings. Staff s
 ## Milestones
 1. Parent adds records; staff browse by sign (no photo). ✅
 3. Photo → MediaPipe Face Landmarker on device → vector → cosine top-3; text match fallback. ✅ (moved ahead)
-2. Logging: lookup + chosen / none-fit is logged ✅. Still to do: what staff did, did it help, 「知らせてほしかった」, CSV export with daily uses per staff member.
+2. Logging: every staff attempt starts a usage_log row; `outcome` = chosen / none_fit / no_face / no_records / error (null = left without answer) ✅. Still to do: decide what counts as one "use" for pass bar (a); what staff did, did it help, 「知らせてほしかった」, CSV export with daily uses per staff member.
 4. Test with the founder's family before the facility pilot.
 
 Out of scope: wearable auto-detection, polished design, AI-written explanations, emotion/pain scoring.
